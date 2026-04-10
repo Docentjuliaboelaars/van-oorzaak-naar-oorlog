@@ -196,8 +196,8 @@ export default function SamenwerkingBasisPage() {
       setIsPaired(true);
       setStatus(
         naam
-          ? `Gekoppeld met ${naam}. Bespreek samen de oorzaken.`
-          : 'Gekoppeld! Bespreek samen de oorzaken.'
+          ? `Yes, je bent gekoppeld aan: ${naam}`
+          : 'Yes, je bent gekoppeld.'
       );
 
       await markStep3IfNeeded(user.id);
@@ -264,8 +264,8 @@ export default function SamenwerkingBasisPage() {
       setPartnerName(naam);
       setStatus(
         naam
-          ? `Gekoppeld met ${naam}. Bespreek samen de oorzaken.`
-          : 'Gekoppeld! Bespreek samen de oorzaken.'
+          ? `Yes, je bent gekoppeld aan: ${naam}`
+          : 'Yes, je bent gekoppeld.'
       );
 
       await markStep3IfNeeded(user.id);
@@ -289,7 +289,7 @@ export default function SamenwerkingBasisPage() {
       setRole('A');
       setIsPaired(false);
       setStatus(
-        'Je wacht op een andere basisleerling. Zodra die er is, kunnen jullie samen starten.'
+        'Je wacht op een andere basisleerling. Zodra iemand koppelt, zie je hier met wie je samenwerkt.'
       );
 
       await markStep3IfNeeded(user.id);
@@ -453,7 +453,7 @@ export default function SamenwerkingBasisPage() {
 
           {partnerName && (
             <p className="mt-2 text-base font-semibold text-stone-800">
-              Je werkt samen met: {partnerName}
+              Yes, je bent gekoppeld aan: {partnerName}
             </p>
           )}
 

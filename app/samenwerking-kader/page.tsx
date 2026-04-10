@@ -1,20 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import ProgressBar from '../components/ProgressBar';
-
-const causes = [
-  'Verdrag van Versailles',
-  'Economische crisis',
-  'Hitler aan de macht',
-  'Ontevredenheid in Duitsland',
-  'Zwakke Volkenbond',
-  'Politiek van appeasement',
-  'Nationalisme',
-  'Bewapening van Duitsland',
-];
 
 type StudentProgress = {
   id?: string;
@@ -27,87 +16,64 @@ type StudentProgress = {
 };
 
 export default function SamenwerkingKaderPage() {
-  const [student1, setStudent1] = useState('');
-  const [student2, setStudent2] = useState('');
-  const [togetherText, setTogetherText] = useState('');
-  const [selectedCauses, setSelectedCauses] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState('');
-  const [userId, setUserId] = useState<string | null>(null);
-  const [partnerName, setPartnerName] = useState('');
-  const [roomId, setRoomId] = useState<string | null>(null);
+  const [status, setStatus] = useState('Koppelen...');
   const [role, setRole] = useState<'A' | 'B' | null>(null);
+  const [roomId, setRoomId] = useState<string | null>(null);
+  const [isPaired, setIsPaired] = useState(false);
+  const [partnerName, setPartnerName] = useState('');
+
+  const [answers, setAnswers] = useState(['', '', '']);
+  const [explanation, setExplanation] = useState('');
+  const [feedback, setFeedback] = useState('');
   const [teacherFeedback, setTeacherFeedback] = useState('');
+  const [showFlame, setShowFlame] = useState(false);
+  const [showSmoke, setShowSmoke] = useState(false);
+  const [showBoom, setShowBoom] = useState(false);
+  const [shakeTank, setShakeTank] = useState(false);
+  const [isComplete, setIsComplete] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
   const [loadingProgress, setLoadingProgress] = useState(true);
   const [currentStep, setCurrentStep] = useState(3);
+  const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
-    async function getUserAndPartner() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user) {
-        setLoadingProgress(false);
-        return;
-      }
-
-      setUserId(user.id);
-
-      const progress = await loadRouteProgress(user.id);
-      if (progress?.current_step) {
-        setCurrentStep(progress.current_step);
-      } else {
-        setCurrentStep(3);
-      }
-
-      await loadExistingSubmission(user.id);
-      await markStep3IfNeeded(user.id);
-
-      const { data: room } = await supabase
-        .from('rooms')
-        .select('*')
-        .eq('route', 'kader')
-        .or(`user1.eq.${user.id},user2.eq.${user.id}`)
-        .order('id', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (room) {
-        setRoomId(room.id);
-
-        if (room.user1 === user.id) {
-          setRole('A');
-        } else if (room.user2 === user.id) {
-          setRole('B');
-        }
-
-        const partnerId = room.user1 === user.id ? room.user2 : room.user1;
-
-        if (partnerId) {
-          const { data: partnerProfile } = await supabase
-            .from('profiles')
-            .select('full_name, naam')
-            .eq('id', partnerId)
-            .maybeSingle();
-
-          const echtePartnerNaam =
-            partnerProfile?.full_name?.trim() ||
-            partnerProfile?.naam?.trim() ||
-            '';
-
-          if (echtePartnerNaam) {
-            setPartnerName(echtePartnerNaam);
-          }
-        }
-      }
-
-      setLoadingProgress(false);
-    }
-
-    getUserAndPartner();
+    joinRoom();
   }, []);
+
+  useEffect(() => {
+    if (!roomId || isPaired) return;
+
+    const interval = setInterval(() => {
+      checkRoomStatus(roomId);
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [roomId, isPaired]);
+
+  async function getProfileName(currentUserId: string) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('full_name, naam')
+      .eq('id', currentUserId)
+      .maybeSingle();
+
+    return data?.full_name?.trim() || data?.naam?.trim() || '';
+  }
+
+  async function getProfile(currentUserId: string) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('full_name, naam, niveau')
+      .eq('id', currentUserId)
+      .maybeSingle();
+
+    return {
+      naam: data?.full_name?.trim() || data?.naam?.trim() || '',
+      niveau: data?.niveau ?? 'kader',
+    };
+  }
 
   async function loadRouteProgress(currentUserId: string) {
     const { data, error } = await supabase
@@ -149,10 +115,9 @@ export default function SamenwerkingKaderPage() {
 
     if (error) {
       console.error('Fout bij opslaan voortgang:', error.message);
-      return;
+    } else {
+      setCurrentStep(veiligeStap);
     }
-
-    setCurrentStep(veiligeStap);
   }
 
   async function markStep3IfNeeded(currentUserId?: string) {
@@ -174,29 +139,25 @@ export default function SamenwerkingKaderPage() {
     if (data.antwoorden) {
       try {
         const parsed = JSON.parse(data.antwoorden);
-
-        if (Array.isArray(parsed?.gekozenOorzaken)) {
-          setSelectedCauses(parsed.gekozenOorzaken);
-        }
-        if (parsed?.uitlegLeerling1) {
-          setStudent1(parsed.uitlegLeerling1);
-        }
-        if (parsed?.uitlegLeerling2) {
-          setStudent2(parsed.uitlegLeerling2);
-        }
-        if (parsed?.gezamenlijkeUitleg) {
-          setTogetherText(parsed.gezamenlijkeUitleg);
+        if (Array.isArray(parsed?.oorzaken)) {
+          setAnswers(parsed.oorzaken);
         }
         if (parsed?.partnerName || parsed?.partner) {
-          setPartnerName(parsed.partnerName || parsed.partner);
-        }
-        if (parsed?.roomId) {
-          setRoomId(parsed.roomId);
+          const naam = parsed.partnerName || parsed.partner;
+          setPartnerName(naam);
+          setIsPaired(true);
         }
         if (parsed?.rol) {
           setRole(parsed.rol);
         }
+        if (parsed?.roomId) {
+          setRoomId(parsed.roomId);
+        }
       } catch {}
+    }
+
+    if (data.uitleg) {
+      setExplanation(data.uitleg);
     }
 
     if (data.feedback) {
@@ -207,321 +168,704 @@ export default function SamenwerkingKaderPage() {
 
     if (data.antwoorden || data.uitleg) {
       setSaved(true);
+      setIsComplete(true);
+      setShowFlame(true);
+      setShowSmoke(true);
+      setShowBoom(true);
     }
   }
 
-  async function getProfile(currentUserId: string) {
-    const { data } = await supabase
-      .from('profiles')
-      .select('full_name, naam, niveau')
-      .eq('id', currentUserId)
+  async function checkRoomStatus(currentRoomId: string) {
+    const { data: room, error } = await supabase
+      .from('rooms')
+      .select('*')
+      .eq('id', currentRoomId)
       .maybeSingle();
 
-    return {
-      naam: data?.full_name?.trim() || data?.naam?.trim() || '',
-      niveau: data?.niveau ?? 'kader',
-    };
-  }
+    if (error || !room) return;
 
-  async function toggleCause(cause: string) {
-    if (!userId) return;
+    if (room.user1 && room.user2) {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
-    setSelectedCauses((prev) =>
-      prev.includes(cause)
-        ? prev.filter((item) => item !== cause)
-        : [...prev, cause]
-    );
+      if (!user) return;
 
-    setSaved(false);
-    setError('');
-    await markStep3IfNeeded();
-  }
+      const partnerId = room.user1 === user.id ? room.user2 : room.user1;
+      const naam = partnerId ? await getProfileName(partnerId) : '';
 
-  async function handleStudent1Change(value: string) {
-    setStudent1(value);
-    setSaved(false);
-    setError('');
-    await markStep3IfNeeded();
-  }
-
-  async function handleStudent2Change(value: string) {
-    setStudent2(value);
-    setSaved(false);
-    setError('');
-    await markStep3IfNeeded();
-  }
-
-  async function handleTogetherTextChange(value: string) {
-    setTogetherText(value);
-    setSaved(false);
-    setError('');
-    await markStep3IfNeeded();
-  }
-
-  async function handleSave() {
-    setLoading(true);
-    setError('');
-    setSaved(false);
-
-    try {
-      if (!userId) {
-        setError('Je bent niet ingelogd.');
-        setLoading(false);
-        return;
-      }
-
-      if (selectedCauses.length === 0) {
-        setError('Kies eerst minimaal één oorzaak.');
-        setLoading(false);
-        return;
-      }
-
-      if (!student1.trim() || !student2.trim() || !togetherText.trim()) {
-        setError('Vul alle uitlegvelden in.');
-        setLoading(false);
-        return;
-      }
-
-      const profile = await getProfile(userId);
-
-      const antwoordenObject = {
-        naam: profile.naam,
-        niveau: profile.niveau,
-        student1Naam: profile.naam,
-        student2Naam: partnerName || '',
-        partner: partnerName || '',
-        partnerName: partnerName || '',
-        gekozenOorzaken: selectedCauses,
-        uitlegLeerling1: student1,
-        uitlegLeerling2: student2,
-        gezamenlijkeUitleg: togetherText,
-        samengewerktMet: partnerName || '',
-        route: 'kader',
-        opdracht: 'samenwerking_kader',
-        roomId: roomId,
-        rol: role,
-      };
-
-      const { error: saveError } = await supabase.from('submissions').upsert(
-        {
-          user_id: userId,
-          opdracht: 'samenwerking_kader',
-          route: 'kader',
-          rol: role,
-          niveau: profile.niveau || 'kader',
-          antwoorden: JSON.stringify(antwoordenObject),
-          uitleg: togetherText,
-          score: null,
-          updated_at: new Date().toISOString(),
-        },
-        {
-          onConflict: 'user_id,opdracht',
-        }
+      setPartnerName(naam);
+      setIsPaired(true);
+      setStatus(
+        naam
+          ? `Yes, je bent gekoppeld aan: ${naam}`
+          : 'Yes, je bent gekoppeld.'
       );
 
-      if (saveError) {
-        console.error(saveError);
-        setError(`Opslaan is niet gelukt: ${saveError.message}`);
-      } else {
-        await saveRouteProgress(userId, 4, false);
-        setSaved(true);
-        await loadExistingSubmission(userId);
-      }
-    } catch (err) {
-      console.error(err);
-      setError('Er ging iets mis bij het opslaan.');
+      await markStep3IfNeeded(user.id);
+    }
+  }
+
+  async function joinRoom() {
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+
+    if (userError || !user) {
+      setStatus('Je bent niet ingelogd.');
+      setLoadingProgress(false);
+      return;
     }
 
-    setLoading(false);
+    setUserId(user.id);
+
+    const progress = await loadRouteProgress(user.id);
+    if (progress?.current_step) {
+      setCurrentStep(progress.current_step);
+    } else {
+      setCurrentStep(3);
+    }
+
+    await loadExistingSubmission(user.id);
+    await markStep3IfNeeded(user.id);
+
+    const { data: myRoom } = await supabase
+      .from('rooms')
+      .select('*')
+      .eq('route', 'kader')
+      .or(`user1.eq.${user.id},user2.eq.${user.id}`)
+      .order('id', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (myRoom) {
+      setRoomId(myRoom.id);
+
+      if (myRoom.user1 === user.id) {
+        setRole('A');
+      } else if (myRoom.user2 === user.id) {
+        setRole('B');
+      }
+
+      if (myRoom.user1 && myRoom.user2) {
+        const partnerId = myRoom.user1 === user.id ? myRoom.user2 : myRoom.user1;
+        const naam = partnerId ? await getProfileName(partnerId) : '';
+
+        setPartnerName(naam);
+        setIsPaired(true);
+        setStatus(
+          naam
+            ? `Yes, je bent gekoppeld aan: ${naam}`
+            : 'Yes, je bent gekoppeld.'
+        );
+      } else {
+        setIsPaired(false);
+        setStatus(
+          'Je wacht op een andere kaderleerling. Zodra iemand koppelt, zie je hier met wie je samenwerkt.'
+        );
+      }
+
+      setLoadingProgress(false);
+      return;
+    }
+
+    const { data: openRooms, error: roomSearchError } = await supabase
+      .from('rooms')
+      .select('*')
+      .eq('route', 'kader')
+      .is('user2', null)
+      .neq('user1', user.id)
+      .order('id', { ascending: true })
+      .limit(1);
+
+    if (roomSearchError) {
+      setStatus('Er ging iets mis bij het koppelen.');
+      setLoadingProgress(false);
+      return;
+    }
+
+    if (openRooms && openRooms.length > 0) {
+      const room = openRooms[0];
+
+      const { error: updateError } = await supabase
+        .from('rooms')
+        .update({ user2: user.id })
+        .eq('id', room.id)
+        .is('user2', null);
+
+      if (updateError) {
+        setStatus('Er ging iets mis bij het koppelen.');
+        setLoadingProgress(false);
+        return;
+      }
+
+      const naam = room.user1 ? await getProfileName(room.user1) : '';
+
+      setRoomId(room.id);
+      setRole('B');
+      setIsPaired(true);
+      setPartnerName(naam);
+      setStatus(
+        naam
+          ? `Yes, je bent gekoppeld aan: ${naam}`
+          : 'Yes, je bent gekoppeld.'
+      );
+
+      await markStep3IfNeeded(user.id);
+    } else {
+      const { data: insertedRoom, error: insertError } = await supabase
+        .from('rooms')
+        .insert({
+          route: 'kader',
+          user1: user.id,
+        })
+        .select()
+        .single();
+
+      if (insertError || !insertedRoom) {
+        setStatus('Er ging iets mis bij het koppelen.');
+        setLoadingProgress(false);
+        return;
+      }
+
+      setRoomId(insertedRoom.id);
+      setRole('A');
+      setIsPaired(false);
+      setStatus(
+        'Je wacht op een andere kaderleerling. Zodra iemand koppelt, zie je hier met wie je samenwerkt.'
+      );
+
+      await markStep3IfNeeded(user.id);
+    }
+
+    setLoadingProgress(false);
+  }
+
+  function resetVisualFeedback() {
+    setFeedback('');
+    setShowFlame(false);
+    setShowSmoke(false);
+    setShowBoom(false);
+    setIsComplete(false);
+    setSaved(false);
+  }
+
+  async function handleAnswerChange(index: number, value: string) {
+    const newAnswers = [...answers];
+    newAnswers[index] = value;
+    setAnswers(newAnswers);
+    resetVisualFeedback();
+    await markStep3IfNeeded();
+  }
+
+  async function handleExplanationChange(value: string) {
+    setExplanation(value);
+    resetVisualFeedback();
+    await markStep3IfNeeded();
+  }
+
+  async function checkAnswers() {
+    const allAnswersFilled = answers.every((answer) => answer.trim() !== '');
+    const explanationFilled = explanation.trim() !== '';
+
+    if (!allAnswersFilled) {
+      setFeedback('Vul eerst 3 belangrijke oorzaken in.');
+      setShowFlame(false);
+      setShowSmoke(false);
+      setShowBoom(false);
+      setIsComplete(false);
+      return;
+    }
+
+    if (!explanationFilled) {
+      setFeedback('Leg ook uit hoe deze oorzaken met elkaar samenhangen.');
+      setShowFlame(false);
+      setShowSmoke(false);
+      setShowBoom(false);
+      setIsComplete(false);
+      return;
+    }
+
+    setFeedback('Goed gedaan! Jullie hebben de opdracht ingevuld.');
+    setShowFlame(true);
+    setShowSmoke(true);
+    setShowBoom(true);
+    setShakeTank(true);
+    setIsComplete(true);
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (user) {
+      await saveRouteProgress(user.id, 3, false);
+    }
+
+    setTimeout(() => {
+      setShakeTank(false);
+    }, 500);
+  }
+
+  async function saveSubmission() {
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+
+    if (userError || !user) {
+      setFeedback('Opslaan lukt niet, omdat je niet bent ingelogd.');
+      return;
+    }
+
+    setIsSaving(true);
+
+    const profile = await getProfile(user.id);
+
+    const antwoordenObject = {
+      naam: profile.naam,
+      niveau: profile.niveau,
+      student1: profile.naam,
+      student2: partnerName || '',
+      partner: partnerName || '',
+      partnerName: partnerName || '',
+      oorzaken: answers,
+      rol: role,
+      roomId: roomId,
+      route: 'kader',
+      opdracht: 'samenwerking_kader',
+      samengewerktMet: partnerName || '',
+      gezamenlijkeUitleg: explanation,
+    };
+
+    const submissionPayload = {
+      user_id: user.id,
+      opdracht: 'samenwerking_kader',
+      route: 'kader',
+      rol: role,
+      niveau: profile.niveau || 'kader',
+      antwoorden: JSON.stringify(antwoordenObject),
+      uitleg: explanation,
+      score: null,
+      updated_at: new Date().toISOString(),
+    };
+
+    const { error } = await supabase
+      .from('submissions')
+      .upsert(submissionPayload, {
+        onConflict: 'user_id,opdracht',
+      });
+
+    if (error) {
+      console.error(error);
+      setFeedback('Opslaan lukt nog niet.');
+      setIsSaving(false);
+      return;
+    }
+
+    await saveRouteProgress(user.id, 4, false);
+
+    setSaved(true);
+    setFeedback('Jullie antwoord is opgeslagen.');
+    setIsSaving(false);
+    await loadExistingSubmission(user.id);
   }
 
   if (loadingProgress) {
     return (
-      <main className="min-h-screen bg-[#f4efe6] px-4 py-8">
-        <div className="mx-auto max-w-5xl rounded-3xl bg-white p-6 text-center shadow-lg md:p-10">
-          <p className="text-lg text-[#5d4037]">Voortgang laden...</p>
+      <main className="min-h-screen bg-stone-100 px-4 py-8 md:px-8">
+        <div className="mx-auto max-w-4xl rounded-[2rem] bg-white p-10 text-center shadow-sm">
+          <p className="text-lg text-stone-700">Voortgang laden...</p>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#f4efe6] px-4 py-8">
-      <div className="mx-auto max-w-5xl rounded-3xl bg-white p-6 shadow-lg md:p-10">
+    <main className="min-h-screen bg-stone-100 px-4 py-8 md:px-8">
+      <div className="mx-auto max-w-6xl rounded-[2rem] bg-white p-6 shadow-sm md:p-10">
         <ProgressBar currentStep={currentStep} />
 
-        <h1 className="mb-4 text-3xl font-bold text-[#4e342e]">
-          Samenwerking – Kader
-        </h1>
+        <div className="mx-auto max-w-4xl text-center">
+          <p className="text-sm font-semibold uppercase tracking-[0.25em] text-amber-700">
+            Samenwerkingsopdracht kader
+          </p>
+          <h1 className="mt-3 text-3xl font-bold text-stone-900 md:text-4xl">
+            Lees, overleg en vul samen de tank in
+          </h1>
+          <p className="mt-4 text-lg text-stone-700">{status}</p>
 
-        <p className="mb-6 text-lg text-[#5d4037]">
-          Werk samen aan deze opdracht. Kies oorzaken van de Tweede Wereldoorlog
-          en leg daarna ieder apart én samen uit hoe deze oorzaken met elkaar
-          samenhangen.
-        </p>
+          {partnerName && (
+            <p className="mt-2 text-base font-semibold text-stone-800">
+              Yes, je bent gekoppeld aan: {partnerName}
+            </p>
+          )}
 
-        <p className="mb-6 rounded-xl bg-stone-100 px-4 py-3 text-sm font-medium text-stone-700">
-          Je werkt nu aan stap 3: Samenwerken
-        </p>
+          <p className="mt-4 rounded-xl bg-stone-100 px-4 py-3 text-sm font-medium text-stone-700">
+            Je werkt nu aan stap 3: Samenwerken
+          </p>
+        </div>
 
         {teacherFeedback && (
-          <div className="mb-6 rounded-2xl border-2 border-amber-300 bg-amber-50 p-5">
+          <section className="mx-auto mt-8 max-w-4xl rounded-[2rem] border-2 border-amber-300 bg-amber-50 p-6 shadow-sm">
             <h2 className="text-xl font-bold text-amber-900">
               Feedback van je docent
             </h2>
-            <p className="mt-3 whitespace-pre-wrap text-lg text-amber-950">
+            <p className="mt-3 whitespace-pre-wrap text-lg leading-8 text-amber-950">
               {teacherFeedback}
             </p>
-          </div>
+          </section>
         )}
 
-        {partnerName && (
-          <p className="mb-6 rounded-xl bg-green-100 px-4 py-3 font-semibold text-green-800">
-            Je werkt samen met: {partnerName}
-          </p>
+        {role && !isPaired && (
+          <section className="mx-auto mt-10 max-w-3xl rounded-[2rem] bg-blue-50 p-8 text-center shadow-sm">
+            <h2 className="text-2xl font-bold text-stone-900">
+              Wachten op een medeleerling
+            </h2>
+            <p className="mt-4 text-lg leading-8 text-stone-700">
+              Zodra iemand is gekoppeld, verschijnt hier automatisch de
+              opdracht.
+            </p>
+          </section>
         )}
 
-        <div className="mb-8 rounded-2xl bg-[#efe7dc] p-5">
-          <h2 className="mb-3 text-xl font-semibold text-[#4e342e]">
-            Stap 1: Kies de oorzaken
-          </h2>
+        {role && isPaired && (
+          <>
+            <section className="mx-auto mt-10 max-w-4xl">
+              {role === 'A' && (
+                <div className="rounded-[2rem] bg-blue-50 p-6 text-left shadow-sm">
+                  <h2 className="text-xl font-bold text-stone-900">
+                    Jouw stukje tekst
+                  </h2>
+                  <p className="mt-4 text-lg leading-8 text-stone-700">
+                    Het Verdrag van Versailles zorgde in Duitsland voor veel
+                    woede en vernedering. Veel mensen vonden dat Duitsland te
+                    zwaar was gestraft. Tegelijk was de democratie in Duitsland
+                    zwak, waardoor veel mensen het vertrouwen in de regering
+                    verloren.
+                  </p>
+                </div>
+              )}
 
-          <p className="mb-4 text-[#5d4037]">
-            Kies samen de oorzaken die volgens jullie belangrijk zijn.
-          </p>
+              {role === 'B' && (
+                <div className="rounded-[2rem] bg-green-50 p-6 text-left shadow-sm">
+                  <h2 className="text-xl font-bold text-stone-900">
+                    Jouw stukje tekst
+                  </h2>
+                  <p className="mt-4 text-lg leading-8 text-stone-700">
+                    Door de economische crisis ontstonden werkloosheid en
+                    armoede. Daardoor kregen extreme partijen meer steun. Hitler
+                    maakte gebruik van die onvrede en wist steeds meer macht
+                    naar zich toe te trekken.
+                  </p>
+                </div>
+              )}
+            </section>
 
-          <div className="grid gap-3 md:grid-cols-2">
-            {causes.map((cause) => {
-              const active = selectedCauses.includes(cause);
+            <section className="mx-auto mt-14 max-w-5xl">
+              <div
+                className={`relative mx-auto h-[420px] w-full max-w-[920px] ${
+                  shakeTank ? 'animate-[tankshake_0.45s_ease-in-out]' : ''
+                }`}
+              >
+                <div className="absolute bottom-0 left-1/2 h-16 w-[430px] -translate-x-1/2 rounded-full bg-stone-300 blur-md" />
 
-              return (
-                <button
-                  key={cause}
-                  type="button"
-                  onClick={() => toggleCause(cause)}
-                  className={`rounded-xl border-2 px-4 py-3 text-left font-medium transition ${
-                    active
-                      ? 'border-[#8d6e63] bg-[#d7ccc8] text-[#3e2723]'
-                      : 'border-[#d7ccc8] bg-white text-[#5d4037] hover:bg-[#f7f1ea]'
-                  }`}
-                >
-                  {cause}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="mb-8 rounded-2xl bg-[#f7f1ea] p-5">
-          <h2 className="mb-3 text-xl font-semibold text-[#4e342e]">
-            Stap 2: Uitleg van leerling 1
-          </h2>
-          <textarea
-            value={student1}
-            onChange={(e) => handleStudent1Change(e.target.value)}
-            placeholder="Schrijf hier uit hoe jij denkt dat de gekozen oorzaken met elkaar samenhangen..."
-            className="min-h-[140px] w-full rounded-xl border border-[#ccb9aa] p-4 text-[#3e2723] outline-none focus:border-[#8d6e63]"
-          />
-        </div>
-
-        <div className="mb-8 rounded-2xl bg-[#f7f1ea] p-5">
-          <h2 className="mb-3 text-xl font-semibold text-[#4e342e]">
-            Stap 3: Uitleg van leerling 2
-          </h2>
-          <textarea
-            value={student2}
-            onChange={(e) => handleStudent2Change(e.target.value)}
-            placeholder="Schrijf hier uit hoe jij denkt dat de gekozen oorzaken met elkaar samenhangen..."
-            className="min-h-[140px] w-full rounded-xl border border-[#ccb9aa] p-4 text-[#3e2723] outline-none focus:border-[#8d6e63]"
-          />
-        </div>
-
-        <div className="mb-8 rounded-2xl bg-[#efe7dc] p-5">
-          <h2 className="mb-3 text-xl font-semibold text-[#4e342e]">
-            Stap 4: Jullie gezamenlijke uitleg
-          </h2>
-          <p className="mb-3 text-[#5d4037]">
-            Bespreek samen jullie antwoorden en schrijf hier jullie gezamenlijke
-            uitleg op.
-          </p>
-          <textarea
-            value={togetherText}
-            onChange={(e) => handleTogetherTextChange(e.target.value)}
-            placeholder="Schrijf hier jullie gezamenlijke uitleg..."
-            className="min-h-[160px] w-full rounded-xl border border-[#ccb9aa] p-4 text-[#3e2723] outline-none focus:border-[#8d6e63]"
-          />
-        </div>
-
-        <div className="mb-8 rounded-3xl border-4 border-[#6d4c41] bg-[#c8b6a6] p-6">
-          <h2 className="mb-4 text-center text-2xl font-bold text-[#3e2723]">
-            Tank van oorzaken
-          </h2>
-
-          <div className="relative mx-auto mt-4 max-w-3xl">
-            <div className="relative h-52">
-              <div className="absolute bottom-0 left-0 right-0 mx-auto h-28 w-full rounded-[40px] border-4 border-[#4e342e] bg-[#8d6e63]" />
-              <div className="absolute bottom-20 left-[18%] h-16 w-40 rounded-t-[30px] border-4 border-[#4e342e] bg-[#a1887f]" />
-              <div className="absolute bottom-28 left-[48%] h-5 w-52 rounded-r-full border-4 border-l-0 border-[#4e342e] bg-[#6d4c41]" />
-
-              <div className="absolute bottom-5 left-0 right-0 flex flex-wrap justify-center gap-3 px-4">
-                {selectedCauses.length === 0 ? (
-                  <div className="rounded-xl bg-white/80 px-4 py-2 text-sm text-[#4e342e]">
-                    Kies hierboven oorzaken en zie ze hier terug in de tank.
+                {showSmoke && (
+                  <div className="pointer-events-none absolute bottom-[188px] left-[150px] z-20">
+                    <div className="smoke smoke-1" />
+                    <div className="smoke smoke-2" />
+                    <div className="smoke smoke-3" />
                   </div>
-                ) : (
-                  selectedCauses.map((cause) => (
-                    <div
-                      key={cause}
-                      className="rounded-full border-2 border-[#4e342e] bg-[#f5e6cc] px-4 py-2 text-sm font-medium text-[#3e2723]"
-                    >
-                      {cause}
+                )}
+
+                <div className="absolute bottom-0 left-1/2 h-24 w-[470px] -translate-x-1/2 rounded-[3rem] border-4 border-stone-800 bg-stone-800 shadow-lg">
+                  <div className="absolute inset-x-6 top-1/2 h-10 -translate-y-1/2 rounded-full bg-stone-700" />
+                  <div className="absolute inset-x-10 top-1/2 h-4 -translate-y-1/2 overflow-hidden rounded-full bg-stone-500">
+                    <div className="tank-tread-stripes h-full w-full" />
+                  </div>
+
+                  <div className="absolute left-8 top-1/2 h-12 w-12 -translate-y-1/2 rounded-full border-4 border-stone-300 bg-stone-600" />
+                  <div className="absolute left-28 top-1/2 h-12 w-12 -translate-y-1/2 rounded-full border-4 border-stone-300 bg-stone-600" />
+                  <div className="absolute right-28 top-1/2 h-12 w-12 -translate-y-1/2 rounded-full border-4 border-stone-300 bg-stone-600" />
+                  <div className="absolute right-8 top-1/2 h-12 w-12 -translate-y-1/2 rounded-full border-4 border-stone-300 bg-stone-600" />
+                </div>
+
+                <div className="absolute bottom-16 left-1/2 h-28 w-[520px] -translate-x-1/2 rounded-[2.5rem] border-4 border-green-950 bg-green-700 shadow-xl" />
+
+                <div className="absolute bottom-32 left-[250px] h-28 w-44 rounded-[2rem] border-4 border-green-950 bg-green-700 shadow-lg" />
+
+                <div className="absolute bottom-[118px] left-[365px] z-10 flex w-[310px] flex-col gap-2 rounded-[1.5rem] border-4 border-green-950 bg-green-700 p-3 shadow-lg">
+                  <input
+                    value={answers[0]}
+                    onChange={(e) => handleAnswerChange(0, e.target.value)}
+                    placeholder="Belangrijke oorzaak 1"
+                    className="rounded-full bg-white px-4 py-2 text-sm font-medium text-stone-900 outline-none"
+                  />
+                  <input
+                    value={answers[1]}
+                    onChange={(e) => handleAnswerChange(1, e.target.value)}
+                    placeholder="Belangrijke oorzaak 2"
+                    className="rounded-full bg-white px-4 py-2 text-sm font-medium text-stone-900 outline-none"
+                  />
+                  <input
+                    value={answers[2]}
+                    onChange={(e) => handleAnswerChange(2, e.target.value)}
+                    placeholder="Belangrijke oorzaak 3"
+                    className="rounded-full bg-white px-4 py-2 text-sm font-medium text-stone-900 outline-none"
+                  />
+                </div>
+
+                <div className="absolute bottom-[149px] right-[100px] h-3 w-8 rounded-r-full bg-stone-900" />
+                <div className="absolute bottom-[154px] left-[215px] h-7 w-9 rounded-l-lg rounded-r-sm bg-stone-900" />
+
+                {showFlame && (
+                  <div className="pointer-events-none absolute bottom-[123px] right-[-10px] z-30">
+                    <div className="flame-wrap">
+                      <div className="flame-core" />
+                      <div className="flame-middle" />
+                      <div className="flame-outer" />
                     </div>
-                  ))
+                  </div>
+                )}
+
+                {showBoom && (
+                  <div className="pointer-events-none absolute bottom-[212px] right-[-18px] z-40 rotate-6">
+                    <div className="boom-text">BOEM!</div>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <section className="mx-auto mt-8 max-w-4xl">
+              <div className="rounded-[2rem] bg-stone-50 p-6 shadow-sm">
+                <label className="block text-left text-lg font-semibold text-stone-900">
+                  Leg in een paar zinnen uit hoe deze oorzaken samen hebben
+                  geleid tot de Tweede Wereldoorlog
+                </label>
+                <textarea
+                  value={explanation}
+                  onChange={(e) => handleExplanationChange(e.target.value)}
+                  placeholder="Typ hier jullie uitleg..."
+                  className="mt-4 min-h-[180px] w-full rounded-2xl border border-stone-300 bg-white p-4 text-base text-stone-900 outline-none"
+                />
+              </div>
+
+              <div className="mt-6 flex flex-wrap justify-center gap-4">
+                <button
+                  onClick={checkAnswers}
+                  className="rounded-2xl bg-blue-600 px-8 py-4 text-lg font-semibold text-white transition hover:bg-blue-700"
+                >
+                  Controleer
+                </button>
+
+                {isComplete && (
+                  <button
+                    onClick={saveSubmission}
+                    disabled={isSaving || saved}
+                    className="rounded-2xl bg-green-600 px-8 py-4 text-lg font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-70"
+                  >
+                    {isSaving
+                      ? 'Bezig met opslaan...'
+                      : saved
+                      ? 'Opgeslagen'
+                      : 'Opslaan'}
+                  </button>
                 )}
               </div>
 
-              {selectedCauses.length > 0 && (
-                <div className="absolute right-[-10px] top-[30px] text-4xl animate-pulse">
-                  🔥
+              {feedback && (
+                <div
+                  className={`mt-6 rounded-2xl px-6 py-4 text-center text-lg font-medium ${
+                    showFlame || saved
+                      ? 'bg-green-100 text-green-800'
+                      : 'bg-amber-100 text-amber-900'
+                  }`}
+                >
+                  {feedback}
                 </div>
               )}
-            </div>
-          </div>
-        </div>
 
-        {error && (
-          <p className="mb-4 rounded-xl bg-red-100 px-4 py-3 text-red-700">
-            {error}
-          </p>
-        )}
-
-        {saved && (
-          <p className="mb-4 rounded-xl bg-green-100 px-4 py-3 text-green-700">
-            Je antwoord is opgeslagen.
-          </p>
-        )}
-
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <button
-            onClick={handleSave}
-            disabled={loading}
-            className="rounded-xl bg-[#6d4c41] px-6 py-3 font-semibold text-white transition hover:bg-[#5d4037] disabled:opacity-60"
-          >
-            {loading ? 'Opslaan...' : 'Opslaan'}
-          </button>
-        </div>
-
-        {saved && (
-          <div className="mt-6">
-            <Link
-              href="/kader/klaar"
-              className="inline-block rounded-xl bg-[#d7ccc8] px-6 py-3 text-center font-semibold text-[#3e2723] transition hover:bg-[#c5b7b1]"
-            >
-              Naar klaaropdrachten
-            </Link>
-          </div>
+              {saved && (
+                <div className="mt-8 flex justify-center">
+                  <Link
+                    href="/klaar-kader"
+                    className="rounded-2xl bg-amber-600 px-8 py-4 text-lg font-semibold text-white transition hover:bg-amber-700"
+                  >
+                    Ga naar de klaaropdracht →
+                  </Link>
+                </div>
+              )}
+            </section>
+          </>
         )}
       </div>
+
+      <style jsx>{`
+        .tank-tread-stripes {
+          background-image: repeating-linear-gradient(
+            90deg,
+            #6b7280 0px,
+            #6b7280 18px,
+            #9ca3af 18px,
+            #9ca3af 28px
+          );
+          animation: treadmove 1.2s linear infinite;
+        }
+
+        .flame-wrap {
+          position: relative;
+          width: 180px;
+          height: 90px;
+          animation: flameblast 0.6s ease-out forwards;
+          transform-origin: left center;
+        }
+
+        .flame-core,
+        .flame-middle,
+        .flame-outer {
+          position: absolute;
+          left: 0;
+          top: 50%;
+          transform: translateY(-50%);
+          clip-path: polygon(
+            0 50%,
+            22% 15%,
+            45% 30%,
+            70% 0,
+            100% 50%,
+            70% 100%,
+            45% 70%,
+            22% 85%
+          );
+          border-radius: 9999px;
+        }
+
+        .flame-outer {
+          width: 180px;
+          height: 90px;
+          background: #f97316;
+          filter: blur(1px);
+        }
+
+        .flame-middle {
+          left: 16px;
+          width: 130px;
+          height: 64px;
+          background: #fb923c;
+        }
+
+        .flame-core {
+          left: 28px;
+          width: 84px;
+          height: 42px;
+          background: #fde047;
+        }
+
+        .smoke {
+          position: absolute;
+          border-radius: 9999px;
+          background: rgba(120, 120, 120, 0.45);
+          filter: blur(2px);
+          animation: smokefloat 2.4s ease-out infinite;
+        }
+
+        .smoke-1 {
+          width: 34px;
+          height: 34px;
+          left: 0;
+          bottom: 0;
+          animation-delay: 0s;
+        }
+
+        .smoke-2 {
+          width: 46px;
+          height: 46px;
+          left: 20px;
+          bottom: 14px;
+          animation-delay: 0.3s;
+        }
+
+        .smoke-3 {
+          width: 28px;
+          height: 28px;
+          left: 52px;
+          bottom: 6px;
+          animation-delay: 0.6s;
+        }
+
+        .boom-text {
+          font-size: 2rem;
+          font-weight: 900;
+          color: #b91c1c;
+          text-shadow:
+            2px 2px 0 #fef3c7,
+            4px 4px 0 #7f1d1d;
+          animation: boompop 0.45s ease-out;
+        }
+
+        @keyframes treadmove {
+          0% {
+            transform: translateX(0);
+          }
+          100% {
+            transform: translateX(-28px);
+          }
+        }
+
+        @keyframes flameblast {
+          0% {
+            transform: scaleX(0.4) translateY(-50%);
+            opacity: 0;
+          }
+          100% {
+            transform: scaleX(1) translateY(-50%);
+            opacity: 1;
+          }
+        }
+
+        @keyframes smokefloat {
+          0% {
+            transform: translateY(0) scale(0.8);
+            opacity: 0.55;
+          }
+          100% {
+            transform: translateY(-70px) translateX(16px) scale(1.4);
+            opacity: 0;
+          }
+        }
+
+        @keyframes boompop {
+          0% {
+            transform: scale(0.3) rotate(-8deg);
+            opacity: 0;
+          }
+          100% {
+            transform: scale(1) rotate(0deg);
+            opacity: 1;
+          }
+        }
+
+        @keyframes tankshake {
+          0% {
+            transform: translateX(0);
+          }
+          20% {
+            transform: translateX(-6px);
+          }
+          40% {
+            transform: translateX(6px);
+          }
+          60% {
+            transform: translateX(-4px);
+          }
+          80% {
+            transform: translateX(4px);
+          }
+          100% {
+            transform: translateX(0);
+          }
+        }
+      `}</style>
     </main>
   );
 }
