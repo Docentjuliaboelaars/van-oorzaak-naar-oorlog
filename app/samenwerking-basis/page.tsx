@@ -643,7 +643,7 @@ export default function SamenwerkingBasisPage() {
               {saved && (
                 <div className="mt-8 flex justify-center">
                   <Link
-                    href="/klaar-basis"
+                    href="/basis/klaar"
                     className="rounded-2xl bg-amber-600 px-8 py-4 text-lg font-semibold text-white transition hover:bg-amber-700"
                   >
                     Ga naar de klaaropdracht →
