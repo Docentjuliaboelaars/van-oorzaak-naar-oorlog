@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
-import ProgressBar from '../../components/ProgressBar';
+import ProgressBar from '../components/ProgressBar';
 
 const causes = [
   'Verdrag van Versailles',
