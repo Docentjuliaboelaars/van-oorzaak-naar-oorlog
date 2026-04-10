@@ -1,0 +1,125 @@
+.flame-wrap {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.flame {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform-origin: center bottom;
+  border-radius: 50% 50% 45% 45%;
+  filter: blur(1px);
+  animation: flicker 0.18s infinite alternate ease-in-out;
+}
+
+.flame-back {
+  width: 60%;
+  height: 95%;
+  background: radial-gradient(
+    circle at 50% 70%,
+    #ff9800 0%,
+    #ff5a00 55%,
+    #d81b00 100%
+  );
+  transform: translateX(-50%) rotate(-2deg);
+  opacity: 0.85;
+}
+
+.flame-middle {
+  width: 45%;
+  height: 75%;
+  background: radial-gradient(
+    circle at 50% 70%,
+    #ffd54f 0%,
+    #ffb300 55%,
+    #ff6f00 100%
+  );
+  transform: translateX(-50%) rotate(2deg);
+  animation-duration: 0.14s;
+}
+
+.flame-front {
+  width: 28%;
+  height: 52%;
+  background: radial-gradient(
+    circle at 50% 75%,
+    #fff8e1 0%,
+    #ffe082 45%,
+    #ffca28 100%
+  );
+  transform: translateX(-50%);
+  animation-duration: 0.11s;
+}
+
+.flame-core {
+  position: absolute;
+  bottom: 8%;
+  left: 50%;
+  width: 14%;
+  height: 18%;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  filter: blur(3px);
+}
+
+.spark {
+  position: absolute;
+  bottom: 25%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffd54f;
+  opacity: 0;
+}
+
+.spark-1 {
+  left: 40%;
+  animation: sparkUp 1s infinite ease-out;
+}
+
+.spark-2 {
+  left: 55%;
+  animation: sparkUp 1.2s 0.3s infinite ease-out;
+}
+
+.spark-3 {
+  left: 48%;
+  animation: sparkUp 0.9s 0.5s infinite ease-out;
+}
+
+@keyframes flicker {
+  0% {
+    transform: translateX(-50%) scaleY(1) scaleX(1) rotate(-2deg);
+  }
+  25% {
+    transform: translateX(-50%) scaleY(1.06) scaleX(0.97) rotate(1deg);
+  }
+  50% {
+    transform: translateX(-50%) scaleY(0.96) scaleX(1.03) rotate(-1deg);
+  }
+  75% {
+    transform: translateX(-50%) scaleY(1.08) scaleX(0.98) rotate(2deg);
+  }
+  100% {
+    transform: translateX(-50%) scaleY(1) scaleX(1.02) rotate(-2deg);
+  }
+}
+
+@keyframes sparkUp {
+  0% {
+    transform: translateY(0) scale(0.6);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-55px) scale(0.2);
+    opacity: 0;
+  }
+}
