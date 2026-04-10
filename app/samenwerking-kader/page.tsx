@@ -146,6 +146,9 @@ export default function SamenwerkingKaderPage() {
           const naam = parsed.partnerName || parsed.partner;
           setPartnerName(naam);
           setIsPaired(true);
+          setStatus(
+            `Yes, je bent gekoppeld aan: ${naam}. Ga naast ${naam} zitten.`
+          );
         }
         if (parsed?.rol) {
           setRole(parsed.rol);
@@ -198,7 +201,7 @@ export default function SamenwerkingKaderPage() {
       setIsPaired(true);
       setStatus(
         naam
-          ? `Yes, je bent gekoppeld aan: ${naam}`
+          ? `Yes, je bent gekoppeld aan: ${naam}. Ga naast ${naam} zitten.`
           : 'Yes, je bent gekoppeld.'
       );
 
@@ -256,7 +259,7 @@ export default function SamenwerkingKaderPage() {
         setIsPaired(true);
         setStatus(
           naam
-            ? `Yes, je bent gekoppeld aan: ${naam}`
+            ? `Yes, je bent gekoppeld aan: ${naam}. Ga naast ${naam} zitten.`
             : 'Yes, je bent gekoppeld.'
         );
       } else {
@@ -308,7 +311,7 @@ export default function SamenwerkingKaderPage() {
       setPartnerName(naam);
       setStatus(
         naam
-          ? `Yes, je bent gekoppeld aan: ${naam}`
+          ? `Yes, je bent gekoppeld aan: ${naam}. Ga naast ${naam} zitten.`
           : 'Yes, je bent gekoppeld.'
       );
 
@@ -370,7 +373,9 @@ export default function SamenwerkingKaderPage() {
     const explanationFilled = explanation.trim() !== '';
 
     if (!allAnswersFilled) {
-      setFeedback('Vul eerst 3 belangrijke oorzaken in.');
+      setFeedback(
+        'Vul eerst 3 belangrijke oorzaken in die volgens jullie goed bij de tekst passen.'
+      );
       setShowFlame(false);
       setShowSmoke(false);
       setShowBoom(false);
@@ -379,7 +384,9 @@ export default function SamenwerkingKaderPage() {
     }
 
     if (!explanationFilled) {
-      setFeedback('Leg ook uit hoe deze oorzaken met elkaar samenhangen.');
+      setFeedback(
+        'Leg ook uit hoe deze oorzaken elkaar beïnvloeden en samen tot oorlog hebben geleid.'
+      );
       setShowFlame(false);
       setShowSmoke(false);
       setShowBoom(false);
@@ -496,9 +503,14 @@ export default function SamenwerkingKaderPage() {
           <p className="mt-4 text-lg text-stone-700">{status}</p>
 
           {partnerName && (
-            <p className="mt-2 text-base font-semibold text-stone-800">
-              Yes, je bent gekoppeld aan: {partnerName}
-            </p>
+            <div className="mt-3 rounded-2xl bg-green-100 px-4 py-4 text-stone-800">
+              <p className="text-base font-semibold">
+                Yes, je bent gekoppeld aan: {partnerName}
+              </p>
+              <p className="mt-1 text-sm font-medium">
+                Ga naast {partnerName} zitten.
+              </p>
+            </div>
           )}
 
           <p className="mt-4 rounded-xl bg-stone-100 px-4 py-3 text-sm font-medium text-stone-700">
@@ -538,10 +550,13 @@ export default function SamenwerkingKaderPage() {
                     Jouw stukje tekst
                   </h2>
                   <p className="mt-4 text-lg leading-8 text-stone-700">
-                    Het Verdrag van Versailles zorgde in Duitsland voor veel
-                    woede en vernedering. Veel mensen vonden dat Duitsland te
-                    zwaar was gestraft. Tegelijk was de democratie in Duitsland
-                    zwak, waardoor veel mensen het vertrouwen in de regering
+                    Na de Eerste Wereldoorlog kreeg Duitsland in het Verdrag van
+                    Versailles zware straffen opgelegd. Duitsland moest gebied
+                    afstaan, herstelbetalingen doen en de schuld van de oorlog
+                    accepteren. Veel Duitsers vonden dit oneerlijk en
+                    vernederend. Daardoor groeide de ontevredenheid in het land.
+                    Ook werkte de democratie van de Republiek van Weimar niet
+                    goed, waardoor veel mensen het vertrouwen in de regering
                     verloren.
                   </p>
                 </div>
@@ -553,10 +568,13 @@ export default function SamenwerkingKaderPage() {
                     Jouw stukje tekst
                   </h2>
                   <p className="mt-4 text-lg leading-8 text-stone-700">
-                    Door de economische crisis ontstonden werkloosheid en
-                    armoede. Daardoor kregen extreme partijen meer steun. Hitler
-                    maakte gebruik van die onvrede en wist steeds meer macht
-                    naar zich toe te trekken.
+                    Door de economische crisis van de jaren dertig verloren veel
+                    mensen hun werk en leefden zij in armoede. In deze onzekere
+                    tijd kregen radicale en extreme partijen meer steun. Hitler
+                    maakte handig gebruik van de angst en onvrede onder de
+                    bevolking. Hij beloofde Duitsland weer sterk te maken en
+                    kreeg daardoor steeds meer macht. Zo kon hij stap voor stap
+                    de democratie afbreken.
                   </p>
                 </div>
               )}
@@ -639,13 +657,13 @@ export default function SamenwerkingKaderPage() {
             <section className="mx-auto mt-8 max-w-4xl">
               <div className="rounded-[2rem] bg-stone-50 p-6 shadow-sm">
                 <label className="block text-left text-lg font-semibold text-stone-900">
-                  Leg in een paar zinnen uit hoe deze oorzaken samen hebben
-                  geleid tot de Tweede Wereldoorlog
+                  Leg uit hoe deze oorzaken elkaar hebben versterkt en samen
+                  hebben geleid tot het ontstaan van de Tweede Wereldoorlog
                 </label>
                 <textarea
                   value={explanation}
                   onChange={(e) => handleExplanationChange(e.target.value)}
-                  placeholder="Typ hier jullie uitleg..."
+                  placeholder="Schrijf hier uit hoe de oorzaken met elkaar samenhangen en samen tot oorlog hebben geleid..."
                   className="mt-4 min-h-[180px] w-full rounded-2xl border border-stone-300 bg-white p-4 text-base text-stone-900 outline-none"
                 />
               </div>
