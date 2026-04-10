@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabase';
 
-const publicRoutes = ['/login', '/signup', '/reset'];
+const publicRoutes = ['/login', '/signup', '/register', '/reset'];
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -28,7 +28,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      if (user && pathname === '/login') {
+      if (user && (pathname === '/login' || pathname === '/register')) {
         router.replace('/niveau');
         return;
       }
@@ -51,7 +51,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
         router.replace('/login');
       }
 
-      if (session?.user && pathname === '/login') {
+      if (session?.user && (pathname === '/login' || pathname === '/register')) {
         router.replace('/niveau');
       }
     });

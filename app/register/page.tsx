@@ -38,7 +38,7 @@ export default function RegisterPage() {
     }
 
     setMelding(
-      'Account aangemaakt. Kijk in je mail om je account te bevestigen. Daarna kun je inloggen.'
+      'Account aangemaakt. Je kunt nu inloggen.'
     );
     setLoading(false);
   }
