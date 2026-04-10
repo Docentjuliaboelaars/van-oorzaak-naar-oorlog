@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
 
 export default function LoginPage() {
@@ -35,7 +36,6 @@ export default function LoginPage() {
     const user = userData.user;
     const ingevuldeNaam = naam.trim();
 
-    // Check of profiel al bestaat
     const { data: existingProfile, error: profileError } = await supabase
       .from('profiles')
       .select('*')
@@ -48,7 +48,6 @@ export default function LoginPage() {
       return;
     }
 
-    // Als profiel niet bestaat -> aanmaken
     if (!existingProfile) {
       const { error: insertError } = await supabase.from('profiles').insert({
         id: user.id,
@@ -92,7 +91,6 @@ export default function LoginPage() {
       }
     }
 
-    // Check of gebruiker docent is
     const { data: teacher, error: teacherError } = await supabase
       .from('teachers')
       .select('*')
@@ -160,12 +158,19 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <a
+        <p className="mt-6 text-sm text-stone-700">
+          Nog geen account?{' '}
+          <Link href="/register" className="font-semibold text-amber-700 underline">
+            Registreren
+          </Link>
+        </p>
+
+        <Link
           href="/"
           className="mt-6 inline-block text-sm font-semibold text-amber-700"
         >
           ← Terug naar home
-        </a>
+        </Link>
       </div>
     </main>
   );
