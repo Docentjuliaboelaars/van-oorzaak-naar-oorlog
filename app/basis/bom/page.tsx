@@ -30,6 +30,8 @@ export default function BasisTankopdrachtPage() {
   const [isCorrectAnswer, setIsCorrectAnswer] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
+  const [uitleg, setUitleg] = useState('');
+
   const [teacherFeedback, setTeacherFeedback] = useState('');
   const [teacherFeedbackDate, setTeacherFeedbackDate] = useState('');
   const [loadingTeacherFeedback, setLoadingTeacherFeedback] = useState(true);
@@ -229,6 +231,7 @@ export default function BasisTankopdrachtPage() {
       niveau: profile?.niveau ?? 'basis',
       gekozenOorzaken: droppedItems,
       aantalGekozen: droppedItems.length,
+      uitleg,
       goed: isCorrect,
     };
 
@@ -240,7 +243,7 @@ export default function BasisTankopdrachtPage() {
         route: isCorrect ? '/samenwerking-basis' : '/basis/bom',
         rol: 'leerling',
         antwoorden: JSON.stringify(antwoordObject),
-        uitleg: null,
+        uitleg: uitleg,
         score: isCorrect ? 1 : 0,
         updated_at: new Date().toISOString(),
       },
@@ -268,6 +271,17 @@ export default function BasisTankopdrachtPage() {
   async function checkAnswer() {
     if (droppedItems.length !== 3) {
       setFeedback('Sleep eerst precies 3 oorzaken op de loop van de tank.');
+      setShowFlame(false);
+      setShowSmoke(false);
+      setShowBoom(false);
+      setIsCorrectAnswer(false);
+      return;
+    }
+
+    if (uitleg.trim().length < 15) {
+      setFeedback(
+        'Leg ook uit waarom deze oorzaken bij elkaar passen en samen hebben geleid tot de Tweede Wereldoorlog.'
+      );
       setShowFlame(false);
       setShowSmoke(false);
       setShowBoom(false);
@@ -307,6 +321,7 @@ export default function BasisTankopdrachtPage() {
 
   async function resetAnswer() {
     setDroppedItems([]);
+    setUitleg('');
     setFeedback('');
     setShowFlame(false);
     setShowSmoke(false);
@@ -435,6 +450,38 @@ export default function BasisTankopdrachtPage() {
                 <div className="boom-text">BOEM!</div>
               </div>
             )}
+          </div>
+        </section>
+
+        <section className="mx-auto mt-10 max-w-4xl">
+          <div className="rounded-2xl border border-stone-200 bg-stone-50 p-6">
+            <h2 className="text-xl font-bold text-stone-900">
+              Leg je antwoord uit
+            </h2>
+
+            <label className="mt-4 block text-base font-semibold text-stone-800">
+              Waarom passen deze oorzaken bij elkaar? Leg uit hoe ze samen
+              hebben geleid tot de Tweede Wereldoorlog.
+            </label>
+
+            <textarea
+              value={uitleg}
+              onChange={(e) => setUitleg(e.target.value)}
+              rows={5}
+              className="mt-3 w-full rounded-2xl border border-stone-300 px-4 py-3 text-base text-stone-900 shadow-sm focus:border-amber-500 focus:outline-none"
+              placeholder="Schrijf hier je uitleg..."
+            />
+
+            <div className="mt-4 rounded-2xl bg-amber-50 p-4 text-left">
+              <p className="font-semibold text-amber-800">Hulpzinnen:</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-stone-700">
+                <li>Deze oorzaken passen bij elkaar, omdat ...</li>
+                <li>Eerst gebeurde ...</li>
+                <li>Daardoor ...</li>
+                <li>Dat zorgde ervoor dat ...</li>
+                <li>Samen leidden deze oorzaken tot ...</li>
+              </ul>
+            </div>
           </div>
         </section>
 
